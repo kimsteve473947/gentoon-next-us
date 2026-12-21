@@ -6,9 +6,9 @@
 <title>젠툰 | NEXT US Batch</title>
 <meta name="description" content="젠툰 AI 펫의 웹툰 제작 과정과 인터랙티브 단편을 보고, 웹소설 IP 연재와 굿즈 제작에 필요한 파트너를 만나보세요.">
 <meta property="og:title" content="젠툰의 AI 웹툰 스튜디오 · NEXT US Batch">
-<meta property="og:description" content="AI 펫이 웹툰을 만드는 영상과 인터랙티브 공포 단편 〈비 오는 밤의 전화〉">
+<meta property="og:description" content="AI 펫이 웹툰을 만드는 영상과 인터랙티브 공포 단편 〈세 번이면 나야〉">
 <meta property="og:type" content="website"><meta property="og:image" content="https://kimsteve473947.github.io/gentoon-next-us/art/preview.jpg">
-<link rel="icon" href="icon.png"><link rel="stylesheet" href="style.css">
+<link rel="icon" href="icon.png"><link rel="stylesheet" href="style.css?v=bell1">
 </head>
 <body>
 <header class="nav" id="nav">
@@ -44,13 +44,14 @@
 </div>
 </section>
 <section id="story" class="story">
-<img src="art/scene-05.webp" loading="lazy" class="scene" alt="비가 내리는 역에서 공중전화 수화기를 든 유나">
+<span id="horror" aria-hidden="true"></span>
+<img src="art/intercom.webp" loading="lazy" class="scene" alt="어두운 현관에서 초록빛 인터폰에 손을 뻗는 윤">
 <div class="wrap">
-<p class="kicker">인터랙티브 공포 단편 · 10컷</p>
-<h2>비 오는<br>밤의 전화</h2>
-<p class="sub">막차가 떠난 승강장에 혼자 남은 유나.<br>그때, 낡은 공중전화가 울렸다.</p>
-<button class="cta ivory" id="openbook">웹툰 읽기 <i class="arrow"></i></button>
-<p class="note">스크롤로 읽다가 벨이 울리면 전화를 받아 보세요.<br>소리는 독자 화면에서 켤 수 있습니다.</p>
+<p class="kicker">인터랙티브 심리 공포 · 23컷</p>
+<h2>세 번이면<br>나야</h2>
+<p class="sub">언니의 첫 기일, 비가 내리던 밤.<br>아무도 없는 복도에서 초인종이 울렸다.</p>
+<a href="horror/reader.html" id="openbook" class="cta ivory" aria-haspopup="dialog">웹툰 읽기 <i class="arrow" aria-hidden="true"></i></a>
+<p class="note">스크롤을 내리며 초인종 소리에 귀 기울여 보세요.<br>소리가 안 들리면 그림을 한 번 눌러 주세요.</p>
 </div>
 </section>
 <section id="plan" class="light strategy">
@@ -99,9 +100,8 @@
 </div>
 </section>
 </main>
-<dialog id="reader" aria-label="비 오는 밤의 전화">
-<div class="rbar"><button id="closebook" aria-label="웹툰 닫기">← <span>돌아가기</span></button><strong>비 오는 밤의 전화</strong><button id="sound" aria-pressed="false">소리 켜기</button><div id="reading"></div></div>
-<div class="viewport" tabindex="0"><div class="side"><span id="num">01</span> / 10</div><article id="pages" aria-label="공포 단편 열 컷"></article></div>
+<dialog id="reader" aria-label="세 번이면 나야">
+  <div class="loading"><p aria-live="polite">웹툰을 여는 중입니다</p><button type="button" id="closebook">발표로 돌아가기</button></div>
 </dialog>
-<script src="story.js"></script><script src="show.js"></script>
+<script src="show.js?v=bell1"></script>
 </body></html>

@@ -1,7 +1,7 @@
 'use strict';
 const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
 const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
-const movie=$('#movie'),start=$('#start'),book=$('#reader'),view=$('.viewport'),pages=$('#pages');
+const movie=$('#movie'),start=$('#start'),book=$('#reader');
 const navlinks=$$('nav a'),chapters=navlinks.map(a=>$(a.hash));
 function progress(){
   $('#nav').classList.toggle('solid',window.scrollY>45);
@@ -33,91 +33,56 @@ $('#copy').onclick=async()=>{
   try{await navigator.clipboard.writeText(intro);$('#copied').textContent='소개 문구와 페이지 주소를 복사했습니다.'}
   catch{const t=$('#message');t.hidden=false;t.value=intro;t.focus();t.select();$('#copied').textContent='아래 문구를 복사해 주세요.'}
 };
-let ac,ambient,on=false,stage=0,sounded=new Set(),observer;
-function tone(hz,duration,vol,delay=0,end=hz){
-  if(!on||!ac)return;
-  const osc=ac.createOscillator(),g=ac.createGain(),at=ac.currentTime+delay;
-  osc.frequency.setValueAtTime(hz,at);osc.frequency.exponentialRampToValueAtTime(end,at+duration);
-  g.gain.setValueAtTime(.0001,at);g.gain.exponentialRampToValueAtTime(vol,at+.015);g.gain.exponentialRampToValueAtTime(.0001,at+duration);
-  osc.connect(g).connect(ac.destination);osc.start(at);osc.stop(at+duration+.01)
+// Keep the standalone episode intact. Only adapt its two shelf links while presenting.
+const openBook=$('#openbook');
+function closeReader(continueTalk=false){
+  if(!book.open)return;
+  book.close();
+  book.querySelector('iframe')?.remove();
+  if(continueTalk)$('#plan').scrollIntoView({block:'start'});
 }
-function ring(){for(let i=0;i<7;i++){tone(820,.19,.05,i*.097);tone(1175,.19,.026,i*.097)}}
-function hush(){on=false;if(ac){ac.close().catch(()=>{});ac=null}$('#sound').textContent='소리 켜기';$('#sound').setAttribute('aria-pressed','false')}
-$('#sound').onclick=async()=>{
-  if(on){hush();return}
-  try{
-    ac=new (window.AudioContext||window.webkitAudioContext)();await ac.resume();
-    on=true;$('#sound').textContent='소리 끄기';$('#sound').setAttribute('aria-pressed','true');
-    const buf=ac.createBuffer(1,ac.sampleRate*3,ac.sampleRate),out=buf.getChannelData(0);
-    for(let k=0;k<out.length;k++)out[k]=(Math.random()*2-1)*.065;
-    ambient=ac.createBufferSource();ambient.buffer=buf;ambient.loop=true;const f=ac.createBiquadFilter();f.type='lowpass';f.frequency.value=1750;ambient.connect(f).connect(ac.destination);ambient.start();
-    if(stage===3)ring();else tone(345,.29,.042,0,293)
-  }catch{hush();$('#sound').textContent='소리 재시도'}
-};
-const impact=new Audio('media/impact.mp3');impact.volume=.29;
-function cue(n){
-  if(!on||sounded.has(n))return;sounded.add(n);
-  if(n===3){ring();setTimeout(()=>{if(on&&stage===3)ring()},1650)}
-  if(n===7||n===9||n===10){tone(88,1.2,.15,0,32);tone(80,.42,.11,.29,42)}
-  if(n===10)impact.play().catch(()=>{})
-}
-function layer(parent,kind,box,src,txt){
- const el=document.createElement(src?'img':'div');el.className='layer '+kind;
- if(src){el.src=src;el.alt=''}else if(txt)el.textContent=txt;
- const [x,y,w,h]=box;el.style.cssText='left:'+x/2.3+'%;top:'+y/2.3+'cqw;width:'+w/2.3+'%;height:'+h/2.3+'cqw';parent.append(el);return el
-}
-function cut(n){
- const c=SCENES[n-1],panel=document.createElement('section');panel.className='cut '+c.motion;panel.dataset.cut=n;
- panel.style.height=c.height/2.3+'cqw';panel.style.setProperty('--entry',n===2?'-7%':'7%');
- panel.setAttribute('aria-label',n+'컷');
- if(n===1){let title=document.createElement('p');title.className='readerTitle';title.innerHTML='비 오는<br>밤의 전화';panel.append(title)}
- const fx=e=>layer(panel,'effect',e.box,e.src);
- c.effects.filter(e=>e.src.includes('flash-hole')).forEach(fx);
- const holder=layer(panel,'artwork',c.art),image=new Image();image.alt=c.desc;image.src=c.src;holder.append(image);
- c.effects.filter(e=>!e.src.includes('flash-hole')).forEach(fx);
- const dialog=document.createElement('div');dialog.className='speech';panel.append(dialog);
- dialog.style.setProperty('--pivot',(c.bubble[0]+c.bubble[2]/2)/2.3+'% '+(c.bubble[1]+c.bubble[3]/2)/2.3+'cqw');
- layer(dialog,'balloon',c.bubble,c.shape);
- const text=layer(dialog,'words',c.letter,null,c.text);text.style.fontSize=c.size/2.3+'cqw';
- (c.sound||[]).forEach(s=>{const t=layer(panel,'words bang',s.box,null,s.text);t.style.fontSize=s.size/2.3+'cqw';t.style.transform='rotate('+s.angle+'deg)'});
- pages.append(panel);observer.observe(panel);return panel
-}
-function updateRead(){
- $('#reading').style.transform='scaleX('+Math.min(1,view.scrollTop/Math.max(1,view.scrollHeight-view.clientHeight))+')';
- const list=$$('.cut');let current=list[0];
- list.forEach(item=>{if(item.getBoundingClientRect().top<innerHeight*.49)current=item});
- if(current)$('#num').textContent=current.dataset.cut.padStart(2,'0')
-}
-view.addEventListener('scroll',updateRead,{passive:true});
-function batch(from,to){
- stage=to;
- let first;for(let i=from;i<=to;i++){const p=cut(i);if(!first)first=p}
- const gate=document.createElement('div');gate.className='gate';pages.append(gate);
- if(to<10){
-   const go=document.createElement('button');go.innerHTML='<i class="pulse"></i>'+(to===3?'전화 받기':'뒤돌아보기');gate.append(go);
-   go.onclick=()=>{
-     if(to===3){tone(226,.12,.07,0,92);tone(410,.08,.04,.08,134)}else tone(78,1,.16,0,36);
-     gate.remove();const next=to===3?batch(4,9):batch(10,10);next.tabIndex=-1;next.focus({preventScroll:true});
-     view.scrollTo({top:view.scrollTop+next.getBoundingClientRect().top-view.getBoundingClientRect().top,behavior:reduced?'instant':'smooth'});
-   }
- }else{
-   gate.classList.add('last');gate.innerHTML='<button>발표로 돌아가기</button><button>처음부터 다시 읽기</button>';
-   gate.firstElementChild.onclick=()=>{book.close();document.querySelector('#plan').scrollIntoView()};
-   gate.lastElementChild.onclick=reset
- }
- updateRead();return first
-}
-function reset(){
- sounded.clear();if(observer)observer.disconnect();pages.replaceChildren();view.scrollTop=0;
- observer=new IntersectionObserver(entries=>entries.forEach(e=>{
-   if(e.isIntersecting){e.target.classList.add('lit');cue(Number(e.target.dataset.cut));observer.unobserve(e.target)}
- }),{root:view,rootMargin:'0px 0px -18% 0px',threshold:0});
- batch(1,3);view.focus({preventScroll:true})
-}
-$('#openbook').onclick=()=>{movie.pause();book.showModal();reset()};
-$('#closebook').onclick=()=>book.close();
-book.onclose=()=>{hush();observer?.disconnect();impact.pause();pages.replaceChildren()};
-document.addEventListener('visibilitychange',()=>{if(document.hidden){if(on)hush();movie.pause()}});
+$('#closebook').onclick=()=>closeReader();
+book.addEventListener('cancel',e=>{e.preventDefault();closeReader()});
+openBook.addEventListener('click',event=>{
+  if(event.metaKey||event.ctrlKey||event.altKey||event.shiftKey)return;
+  event.preventDefault();
+  if(book.open)return;
+  movie.pause();
+  const frame=document.createElement('iframe');
+  frame.title='세 번이면 나야 · 젠툰 심리 공포 단편';
+  frame.allow='autoplay';
+  book.classList.add('busy');
+  book.showModal();
+  frame.addEventListener('load',()=>{
+    const doc=frame.contentDocument;
+    if(!doc||!book.open)return;
+    const prepare=()=>{
+      const links=doc.querySelectorAll('a[href$="#horror"]');
+      if(links.length!==2||!doc.querySelector('main figure'))return false;
+      links.forEach((link,i)=>{
+        const label=i?'발표 이어보기':'발표로 돌아가기';
+        link.setAttribute('aria-label',label);
+        link.setAttribute('title',label);
+        if(i)link.textContent=label;
+        link.addEventListener('click',event=>{event.preventDefault();closeReader(i===1)});
+      });
+      doc.addEventListener('keydown',e=>{
+        if(e.key==='Escape'){e.preventDefault();closeReader()}
+      });
+      book.classList.remove('busy');
+      frame.focus({preventScroll:true});
+      return true;
+    };
+    if(!prepare()){
+      const ready=new MutationObserver(()=>{if(prepare())ready.disconnect()});
+      ready.observe(doc.body,{childList:true,subtree:true});
+    }
+  });
+  frame.src=openBook.href;
+  book.appendChild(frame);
+});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)movie.pause()});
+
 movie.addEventListener('play',()=>{
  if(!document.fullscreenElement&&!movie.webkitDisplayingFullscreen){
   const r=movie.getBoundingClientRect();
