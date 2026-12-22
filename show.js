@@ -1,45 +1,112 @@
 'use strict';
-const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
-const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
-const movie=$('#movie'),start=$('#start'),book=$('#reader');
-const navlinks=$$('nav a'),chapters=navlinks.map(a=>$(a.hash));
-function progress(){
-  $('#nav').classList.toggle('solid',window.scrollY>45);
-  $('#progress').style.transform='scaleX('+Math.max(0,Math.min(1,scrollY/Math.max(1,document.documentElement.scrollHeight-innerHeight)))+')';
-  const pos=chapters.map(c=>c.getBoundingClientRect().top<=innerHeight*.42).lastIndexOf(true);
-  navlinks.forEach((a,i)=>a.classList.toggle('active',i===pos))
+const $ = selector => document.querySelector(selector);
+const $$ = selector => Array.from(document.querySelectorAll(selector));
+const movie = $('#movie'), start = $('#start'), book = $('#reader');
+const header = $('#nav'), menu = $('#menu');
+const links = $$('nav a'), sections = links.map(link => $(link.hash));
+function navigation() {
+  header.classList.toggle('solid', scrollY > 30);
+  const current = sections.findLastIndex(section => section.getBoundingClientRect().top <= innerHeight * .43);
+  links.forEach((link, i) => {
+    link.classList.toggle('active', i === current);
+    if (i === current) link.setAttribute('aria-current', 'location');
+    else link.removeAttribute('aria-current');
+  });
 }
-addEventListener('scroll',progress,{passive:true});addEventListener('resize',progress);progress();
-const expand=$('#expand');
-if(!document.fullscreenEnabled)expand.remove();
-else expand.onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{}};
-document.addEventListener('fullscreenchange',()=>{expand.title=document.fullscreenElement?'전체 화면 닫기':'전체 화면으로 보기';expand.setAttribute('aria-label',expand.title)});
-function playFilm(){start.hidden=true;movie.play().catch(()=>{if(movie.paused)start.hidden=false})}
-start.onclick=playFilm;
-movie.onplaying=()=>start.hidden=true;
-movie.onended=()=>start.hidden=false;
-const selectMovie=mode=>{
-  const short=mode==='short';
-  $$('.picks button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.version===mode)));
-  movie.pause();movie.src='media/'+mode+'.mp4';movie.setAttribute('aria-label','웹툰 제작 영상 '+(short?'요약본':'전체'));
-  movie.querySelectorAll('track').forEach(n=>n.remove());
-  const t=document.createElement('track');t.kind='captions';t.label='한국어';t.srclang='ko';t.src='media/'+mode+'.vtt';movie.append(t);
-  movie.load();start.hidden=false
+function showMenu(open) {
+  header.classList.toggle('open', open);
+  menu.setAttribute('aria-expanded', String(open));
+  menu.setAttribute('aria-label', open ? '메뉴 닫기' : '메뉴 열기');
+}
+menu.onclick = () => showMenu(!header.classList.contains('open'));
+document.addEventListener('click', e => { if (!menu.contains(e.target)) showMenu(false) });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && header.classList.contains('open')) { showMenu(false); menu.focus() }
+});
+addEventListener('scroll', navigation, {passive:true});
+addEventListener('resize', () => { if (innerWidth > 900) showMenu(false); navigation() });
+navigation();
+
+// Six complete calendar months, June through November 2026 (KST).
+const metrics = {
+  users: {label: '월간 웹 활성 사용자 수 (명) · Google Analytics 4', values: [1473,8449,11853,22483,40770,46914]},
+  characters: {label: '월별 캐릭터 신규 등록 수 (개) · 젠툰', values: [484,2463,5773,11060,20806,19385]},
+  images: {label: '월별 AI 이미지 생성 완료 수 (건) · 젠툰', values: [2734,12216,26209,45563,92458,84307]}
 };
-$$('.picks button').forEach(b=>b.onclick=()=>{selectMovie(b.dataset.version);playFilm()});
-new IntersectionObserver(es=>{if(!es[0].isIntersecting&&!movie.paused&&!document.fullscreenElement)movie.pause()},{threshold:0}).observe(movie);
-const intro='젠툰 김중휘 대표님을 소개합니다. 젠툰은 AI 펫과 함께 웹툰을 만드는 스튜디오를 개발하고 있고, 웹소설을 웹툰으로 연재하고 작품 속 캐릭터를 굿즈로 선보이려 합니다. 웹소설 판권과 상품화 계약을 다뤄 본 변호사나 IP 사업 담당자, 또는 레드프린팅·위블링의 주문 연동 담당자를 찾고 계십니다. 관련 경험을 나눠 주시거나 담당자를 연결해 주실 수 있을까요?\n\n영상과 웹툰 체험  https://kimsteve473947.github.io/gentoon-next-us/';
-$('#copy').onclick=async()=>{
-  try{await navigator.clipboard.writeText(intro);$('#copied').textContent='소개 문구와 페이지 주소를 복사했습니다.'}
-  catch{const t=$('#message');t.hidden=false;t.value=intro;t.focus();t.select();$('#copied').textContent='아래 문구를 복사해 주세요.'}
+const switches = $$('.charts button');
+switches.forEach(button => button.onclick = () => {
+  const {label, values} = metrics[button.dataset.stat];
+  switches.forEach(b => b.setAttribute('aria-pressed', String(button === b)));
+  $('.bars').setAttribute('aria-label', label);
+  $$('.bars li').forEach((bar, i) => {
+    bar.style.setProperty('--h', (100*values[i]/Math.max(...values)) + '%');
+    bar.querySelector('b').textContent = values[i].toLocaleString('ko-KR');
+  });
+  $('.chart-unit').textContent = label;
+});
+function revealBasis() {
+  if (location.hash === '#basis') $('#basis').open = true;
+}
+$('.numbers a').addEventListener('click', () => $('#basis').open = true);
+addEventListener('hashchange', revealBasis);
+revealBasis();
+
+let notice;
+$('#copy').onclick = async () => {
+  const email = $('#copy').textContent.trim();
+  clearTimeout(notice);
+  try {
+    await navigator.clipboard.writeText(email);
+    $('#status').textContent = '이메일 주소를 복사했습니다.';
+  } catch {
+    const selection = getSelection(), range = document.createRange();
+    range.selectNodeContents($('#copy'));
+    selection.removeAllRanges(); selection.addRange(range);
+    $('#status').textContent = '선택한 이메일 주소를 복사해 주세요.';
+  }
+  notice = setTimeout(() => { $('#status').textContent = '' }, 4000);
 };
+
+movie.controls = false;
+function playFilm() {
+  movie.controls = true;
+  start.hidden = true;
+  movie.play().catch(() => { if (movie.paused) start.hidden = false });
+}
+start.onclick = playFilm;
+movie.onplaying = () => start.hidden = true;
+movie.onended = () => { movie.controls = false; start.hidden = false };
+function chooseMovie(mode) {
+  const short = mode === 'short';
+  $$('[data-version]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.version === mode)));
+  movie.pause();
+  movie.src = 'media/' + mode + '.mp4';
+  movie.setAttribute('aria-label','웹툰 제작 영상 ' + (short ? '요약본' : '전체'));
+  movie.querySelectorAll('track').forEach(n => n.remove());
+  const track = document.createElement('track');
+  track.kind = 'captions'; track.label = '한국어'; track.srclang = 'ko'; track.src = 'media/' + mode + '.vtt';
+  movie.append(track);
+  movie.load();
+  playFilm();
+}
+$$('[data-version]').forEach(button => button.onclick = () => chooseMovie(button.dataset.version));
+$('#watch').addEventListener('click', event => {
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  history.pushState(null,'','#studio');
+  movie.scrollIntoView({block:'center',behavior:'instant'});
+  playFilm();
+});
+new IntersectionObserver(entries => {
+  if (!entries.at(-1).isIntersecting && !movie.paused && !document.fullscreenElement && !movie.webkitDisplayingFullscreen) movie.pause();
+}).observe(movie);
 // Keep the standalone episode intact. Only adapt its two shelf links while presenting.
 const openBook=$('#openbook');
-function closeReader(continueTalk=false){
+function closeReader(seeGoods=false){
   if(!book.open)return;
   book.close();
   book.querySelector('iframe')?.remove();
-  if(continueTalk)$('#plan').scrollIntoView({block:'start'});
+  if(seeGoods)$('#goods').scrollIntoView({block:'start'});
 }
 $('#closebook').onclick=()=>closeReader();
 book.addEventListener('cancel',e=>{e.preventDefault();closeReader()});
@@ -60,7 +127,7 @@ openBook.addEventListener('click',event=>{
       const links=doc.querySelectorAll('a[href$="#horror"]');
       if(links.length!==2||!doc.querySelector('main figure'))return false;
       links.forEach((link,i)=>{
-        const label=i?'발표 이어보기':'발표로 돌아가기';
+        const label=i?'굿즈 제휴 보기':'소개 페이지로 돌아가기';
         link.setAttribute('aria-label',label);
         link.setAttribute('title',label);
         if(i)link.textContent=label;
@@ -82,10 +149,3 @@ openBook.addEventListener('click',event=>{
   book.appendChild(frame);
 });
 document.addEventListener('visibilitychange',()=>{if(document.hidden)movie.pause()});
-
-movie.addEventListener('play',()=>{
- if(!document.fullscreenElement&&!movie.webkitDisplayingFullscreen){
-  const r=movie.getBoundingClientRect();
-  if(r.bottom>innerHeight||r.top<70)window.scrollBy({top:r.top+(r.height-innerHeight-70)/2,behavior:reduced?'instant':'smooth'})
- }
-});
